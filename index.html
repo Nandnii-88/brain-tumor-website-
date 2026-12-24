@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NeuroScan — Brain Tumor Detection from MRI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050d14;
+      --surface: #0b1925;
+      --surface-elevated: rgba(16, 38, 54, 0.78);
+      --line: rgba(95, 212, 244, 0.16);
+      --line-strong: rgba(95, 212, 244, 0.35);
+      --text: #eaf6fc;
+      --muted: #8fb0c4;
+      --accent: #5fd4f4;
+      --accent-glow: rgba(95, 212, 244, 0.28);
+      --warn: #ffb454;
+      --warn-glow: rgba(255, 180, 84, 0.26);
+      --ok: #5ee6ad;
+      --ok-glow: rgba(94, 230, 173, 0.26);
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --head: "Bricolage Grotesque", system-ui, sans-serif;
+      --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      min-height: 100vh;
+      color: var(--text);
+      font: 16.5px/1.6 var(--body);
+      background:
+        linear-gradient(rgba(95, 212, 244, 0.035) 1px, transparent 1px) 0 0 / 100% 48px,
+        linear-gradient(90deg, rgba(95, 212, 244, 0.035) 1px, transparent 1px) 0 0 / 48px 100%,
+        radial-gradient(900px 600px at 20% 280px, rgba(24, 88, 122, 0.42), transparent 70%),
+        radial-gradient(700px 500px at 85% 120px, rgba(16, 62, 92, 0.28), transparent 65%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap { width: min(1080px, 100% - 40px); margin-inline: auto; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+    h1, h2, h3, .brand { font-family: var(--head); line-height: 1.1; letter-spacing: -0.02em; }
+
+    /* Header */
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-block: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .brand svg { width: 30px; height: 30px; fill: none; stroke: var(--accent); stroke-width: 2.2; }
+    nav { display: flex; gap: 24px; align-items: center; }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+      transition: color 0.18s ease;
+    }
+    nav a:hover { color: var(--text); }
+
+    /* Hero & Intro */
+    .hero { padding-block: 44px 80px; }
+    .intro { max-width: 720px; margin-bottom: 34px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(95, 212, 244, 0.1);
+      border: 1px solid var(--line-strong);
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .badge::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    h1 {
+      font-size: clamp(2.1rem, 4.4vw, 3.35rem);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+    .intro p { color: var(--muted); max-width: 60ch; }
+    .intro .warning {
+      margin-top: 18px;
+      padding: 10px 16px;
+      border-left: 3px solid var(--warn);
+      background: rgba(255, 180, 84, 0.07);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .intro .setup {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border: 1px dashed var(--warn);
+      border-radius: var(--radius-md);
+      background: rgba(255, 180, 84, 0.06);
+      color: var(--warn);
+      font-size: 0.92rem;
+      overflow-wrap: anywhere;
+    }
+
+    /* Main Workstation */
+    .station {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 32px;
+      align-items: stretch;
+    }
+
+    /* Upload / MRI Lightbox */
+    .viewbox {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(100%, max(320px, 72vh));
+      aspect-ratio: 1;
+      margin-inline: auto;
+      overflow: hidden;
+      cursor: pointer;
+      background: radial-gradient(circle at center, #081824 0%, #02070c 75%);
+      border: 2px solid var(--line-strong);
+      border-radius: var(--radius-lg);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+        0 0 60px -18px var(--accent-glow),
+        0 28px 56px -28px #000;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .viewbox::before {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        linear-gradient(var(--accent), var(--accent)) 0 0 / 24px 2px,
+        linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 24px,
+        linear-gradient(var(--accent), var(--accent)) 100% 0 / 24px 2px,
+        linear-gradient(var(--accent), var(--accent)) 100% 0 / 2px 24px,
+        linear-gradient(var(--accent), var(--accent)) 0 100% / 24px 2px,
+        linear-gradient(var(--accent), var(--accent)) 0 100% / 2px 24px,
+        linear-gradient(var(--accent), var(--accent)) 100% 100% / 24px 2px,
+        linear-gradient(var(--accent), var(--accent)) 100% 100% / 2px 24px;
+      background-repeat: no-repeat;
+      opacity: 0.7;
+    }
+    .viewbox:hover, .viewbox.over {
+      border-color: var(--accent);
+      box-shadow: 0 0 80px -12px rgba(95, 212, 244, 0.45), 0 28px 56px -28px #000;
+    }
+    .viewbox:focus-within { outline: 3px solid var(--accent); outline-offset: 4px; }
+    .viewbox input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .viewbox img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 10px; }
+
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      padding: 36px;
+    }
+    .empty svg {
+      width: 84px;
+      height: 84px;
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      opacity: 0.85;
+      margin-bottom: 6px;
+      transition: transform 0.25s ease;
+    }
+    .viewbox:hover .empty svg { transform: translateY(-4px); }
+    .empty strong { font: 600 1.2rem var(--head); color: var(--text); }
+    .empty span { color: var(--muted); font-size: 0.9rem; }
+
+    /* Scanning overlay animation */
+    .grid, .sweep, .status { position: absolute; pointer-events: none; opacity: 0; }
+    .grid {
+      inset: 0;
+      background:
+        linear-gradient(rgba(95, 212, 244, 0.18) 1px, transparent 1px) 0 0 / 100% 32px,
+        linear-gradient(90deg, rgba(95, 212, 244, 0.18) 1px, transparent 1px) 0 0 / 32px 100%;
+    }
+    .sweep { left: 0; right: 0; top: 0; height: 100%; }
+    .sweep::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 3px;
+      background: #c8f5ff;
+      box-shadow: 0 0 18px 6px var(--accent), 0 0 60px 20px rgba(95, 212, 244, 0.35);
+    }
+    .status {
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(3, 18, 28, 0.9);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      z-index: 3;
+    }
+    .busy .grid, .busy .sweep, .busy .status { opacity: 1; }
+    .busy .sweep { animation: sweep 1.2s ease-in-out infinite alternate; }
+    @keyframes sweep { from { transform: translateY(2%); } to { transform: translateY(96%); } }
+
+    /* Buttons */
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
+    .demo-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .demo-toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .demo-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--warn);
+      background: rgba(255, 180, 84, 0.12);
+      border: 1px solid rgba(255, 180, 84, 0.4);
+    }
+    button {
+      font: 700 0.98rem var(--body);
+      padding: 13px 26px;
+      border-radius: 10px;
+      cursor: pointer;
+      background: var(--accent);
+      color: #03202c;
+      border: 1px solid var(--accent);
+      transition: background 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #8ee3fa;
+      box-shadow: 0 6px 20px -6px rgba(95, 212, 244, 0.55);
+      transform: translateY(-1px);
+    }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.quiet {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--line-strong);
+    }
+    button.quiet:hover:not(:disabled) {
+      background: rgba(95, 212, 244, 0.1);
+      box-shadow: none;
+    }
+
+    /* Report Panel */
+    .report {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 36px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      background: linear-gradient(160deg, var(--surface-elevated), rgba(7, 19, 29, 0.94));
+      backdrop-filter: blur(10px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 30px 60px -30px #000;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      min-height: 360px;
+    }
+    .report.found {
+      border-color: rgba(255, 180, 84, 0.5);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 70px -22px var(--warn-glow);
+    }
+    .report.clear {
+      border-color: rgba(94, 230, 173, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 70px -22px var(--ok-glow);
+    }
+
+    #idle, #error { text-align: center; font-size: 1.05rem; }
+    #idle { color: var(--muted); }
+    .error { color: var(--warn); font-weight: 700; }
+
+    #verdict {
+      font-size: clamp(1.5rem, 2.4vw, 1.85rem);
+      text-align: center;
+      color: var(--ok);
+    }
+    .found #verdict, .found .figure span { color: var(--warn); }
+    #conf { text-align: center; font-weight: 700; color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+
+    /* Circular Gauge */
+    .gauge { position: relative; width: min(240px, 100%); margin: 22px auto 0; }
+    .gauge svg { display: block; width: 100%; fill: none; transform: rotate(-90deg); }
+    .gauge .ticks { stroke: var(--line-strong); stroke-width: 6; stroke-dasharray: 1.5 8.34; }
+    .gauge .track { stroke: rgba(3, 12, 19, 0.9); stroke-width: 14; }
+    #fill {
+      stroke: var(--ok);
+      stroke-width: 14;
+      stroke-linecap: round;
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      transition: stroke-dashoffset 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+      filter: drop-shadow(0 0 6px currentColor);
+      color: var(--ok);
+    }
+    .found #fill { stroke: var(--warn); color: var(--warn); }
+    .gauge .figure {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gauge .figure span {
+      font: 700 clamp(2.1rem, 3.8vw, 2.85rem)/1 var(--head);
+      color: var(--ok);
+      font-variant-numeric: tabular-nums;
+    }
+    .gauge .figure small { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+
+    /* Class Breakdown Bars */
+    #bars { list-style: none; margin-top: 26px; display: grid; gap: 14px; }
+    #bars li { display: grid; grid-template-columns: 1fr auto; font-size: 0.93rem; gap: 6px; font-variant-numeric: tabular-nums; }
+    #bars li span:last-of-type { font-weight: 700; color: var(--text); }
+    #bars div { grid-column: 1 / -1; height: 6px; background: rgba(3, 12, 19, 0.85); border-radius: 99px; overflow: hidden; }
+    #bars i {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #2b8fa8, var(--accent));
+      transition: width 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+    .note { margin-top: 22px; font-size: 0.84rem; color: var(--muted); text-align: center; }
+
+    /* How It Works Band */
+    h2 { font-size: clamp(1.7rem, 3vw, 2.15rem); margin-bottom: 16px; }
+    .band {
+      background: #eaf5fb;
+      color: #071622;
+      padding-block: 72px;
+    }
+    .band ol {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 36px;
+      margin-top: 32px;
+      counter-reset: s;
+    }
+    .band li { counter-increment: s; border-top: 2px solid #0b2c40; padding-top: 18px; }
+    .band li::before {
+      content: "0" counter(s);
+      font: 700 2.2rem/1 var(--head);
+      color: #166e8a;
+    }
+    .band h3 { font-size: 1.25rem; margin: 12px 0 8px; }
+    .band p { color: #2b4557; font-size: 0.96rem; }
+
+    /* Accuracy Table */
+    #accuracy { padding-block: 72px; }
+    .lead { color: var(--muted); max-width: 65ch; }
+    .table-wrap { overflow-x: auto; margin-block: 26px; }
+    table {
+      width: 100%;
+      max-width: 760px;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    th, td { padding: 14px 18px; border-bottom: 1px solid var(--line); text-align: right; }
+    th:first-child { text-align: left; }
+    thead th { color: var(--muted); font-weight: 400; font-size: 0.9rem; background: rgba(95, 212, 244, 0.05); }
+    tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(95, 212, 244, 0.04); }
+
+    footer {
+      padding-block: 28px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 840px) {
+      .station { grid-template-columns: 1fr; }
+      .report { min-height: 260px; padding: 26px; }
+      .band ol { grid-template-columns: 1fr; gap: 28px; }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 28px, 1080px); }
+      .hero { padding-block: 32px 60px; }
+      nav { gap: 16px; }
+      nav a { font-size: 0.88rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13"/>
+        <path d="M3 16h7l3-7 6 14 3-7h7"/>
+      </svg>
+      NeuroScan
+    </a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#accuracy" id="acclink" hidden>Accuracy</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <div class="intro">
+        <span class="badge">In-Browser VGG16 Inference</span>
+        <h1>Check a brain MRI for signs of a tumor</h1>
+        <p>Upload one grayscale MRI slice. A fine-tuned VGG16 network estimates whether it shows a glioma, meningioma, pituitary tumor, or no tumor—directly on your device.</p>
+        <p class="warning">Study project only, not a medical diagnosis. Always consult a qualified doctor or radiologist.</p>
+        <p class="setup" id="setup" role="status" hidden></p>
+      </div>
+
+      <div class="station">
+        <form id="form" novalidate>
+          <label class="viewbox" id="drop" for="scan">
+            <input id="scan" name="scan" type="file" accept="image/png,image/jpeg">
+            <img id="preview" alt="Your uploaded MRI slice" hidden>
+            <span class="empty" id="empty">
+              <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M32 8c-14 0-22 10-22 23 0 15 10 25 22 25s22-10 22-25C54 18 46 8 32 8Z"/>
+                <path d="M32 8v48M32 22c-5-6-13-3-13 3m13 11c-4-4-13-2-13 5m13-19c5-6 13-3 13 3M32 36c4-4 13-2 13 5"/>
+              </svg>
+              <strong>Drop an MRI image here</strong>
+              <span>or click to choose a JPG or PNG, up to 10 MB</span>
+            </span>
+            <span class="sweep" aria-hidden="true"></span>
+            <span class="grid" aria-hidden="true"></span>
+            <span class="status" aria-hidden="true">Scanning…</span>
+          </label>
+          <div class="actions">
+            <button type="submit" id="go" disabled>Analyze scan</button>
+            <button type="button" id="reset" class="quiet" hidden>Remove image</button>
+          </div>
+          <label class="demo-toggle" for="demoMode">
+            <input type="checkbox" id="demoMode">
+            <span>Use Demo Mode (sample prediction when <code>model.onnx</code> isn't hosted)</span>
+          </label>
+        </form>
+
+        <div class="report" id="report" aria-live="polite">
+          <p id="idle">Upload an MRI slice and click <strong>Analyze scan</strong> to see the result here.</p>
+          <p id="error" class="error" hidden></p>
+          <div id="result" hidden>
+            <span class="demo-pill" id="demoPill" hidden>Demo preview — not a real model prediction</span>
+            <h2 id="verdict"></h2>
+            <p id="conf"></p>
+            <div class="gauge">
+              <svg viewBox="0 0 200 200" aria-hidden="true">
+                <circle class="ticks" cx="100" cy="100" r="94"/>
+                <circle class="track" cx="100" cy="100" r="78"/>
+                <circle id="fill" cx="100" cy="100" r="78" pathLength="100"/>
+              </svg>
+              <p class="figure"><span id="pct">0.0%</span><small>tumor probability</small></p>
+            </div>
+            <ul id="bars"></ul>
+            <p class="note">This reflects model confidence, not tumor size or severity.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="how">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <ol>
+          <li>
+            <h3>Prepare the image</h3>
+            <p>The uploaded scan is resized to 224 × 224 pixels and its RGB brightness values are scaled from 0 to 1.</p>
+          </li>
+          <li>
+            <h3>Extract features</h3>
+            <p>VGG16, pretrained on ImageNet and fine-tuned on brain MRIs, analyzes edges, textures, and structural patterns.</p>
+          </li>
+          <li>
+            <h3>Score four classes</h3>
+            <p>The output layer assigns a probability to each class. The three tumor scores sum to the total tumor probability.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="wrap" id="accuracy" hidden>
+      <h2>Model's overall test accuracy</h2>
+      <p class="lead">Recorded in the project's VGG16 notebook: 93.06% correct across 1,311 test images.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              <th scope="col">Precision</th>
+              <th scope="col">Recall</th>
+              <th scope="col">Images</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Glioma</th><td>97%</td><td>92%</td><td>300</td></tr>
+            <tr><th scope="row">Meningioma</th><td>95%</td><td>81%</td><td>306</td></tr>
+            <tr><th scope="row">Pituitary</th><td>84%</td><td>100%</td><td>300</td></tr>
+            <tr><th scope="row">No tumor</th><td>97%</td><td>98%</td><td>405</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lead">The model can miss tumors or raise false alarms. Performance on scans from different machines or hospitals may vary.</p>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>Your image stays in your browser and is never uploaded.</span>
+    <span>NeuroScan · VGG16 ONNX Web</span>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const input = $('scan'), drop = $('drop'), go = $('go'), report = $('report');
+    const NAMES = { glioma: 'Glioma', meningioma: 'Meningioma', pituitary: 'Pituitary tumor', notumor: 'No tumor' };
+    const CLASSES = ['glioma', 'meningioma', 'notumor', 'pituitary']; // matches training order
+    const SIZE = 224;
+    const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+    const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+    const canFetchRelative = location.protocol === 'http:' || location.protocol === 'https:';
+    const MODEL_URL = canFetchRelative ? new URL('model.onnx', location.href).href : null;
+    const demoToggle = $('demoMode');
+    let sessionPromise = null;
+
+    function loadModel() {
+      if (!canFetchRelative || !MODEL_URL) {
+        return Promise.reject(new Error('model.onnx cannot be fetched from this sandbox preview. Host index.html + model.onnx on http://localhost or https://, or enable Demo Mode below to preview the UI.'));
+      }
+      if (!sessionPromise) {
+        sessionPromise = (async () => {
+          if (!window.ort) throw new Error('The model engine did not load. Check your internet connection and reload.');
+          ort.env.wasm.wasmPaths = ORT;
+          ort.env.wasm.numThreads = 1;
+          ort.env.wasm.proxy = true;
+          const res = await fetch(MODEL_URL);
+          if (!res.ok) throw new Error('model.onnx was not found. Place it in the same folder as index.html.');
+          return ort.InferenceSession.create(new Uint8Array(await res.arrayBuffer()));
+        })().catch(err => { sessionPromise = null; throw err; });
+      }
+      return sessionPromise;
+    }
+
+    async function readPixels(f) {
+      let bmp;
+      try { bmp = await createImageBitmap(f); }
+      catch { throw new Error('That file could not be read. Upload a valid JPG or PNG image.'); }
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(bmp, 0, 0);
+      return ctx.getImageData(0, 0, c.width, c.height);
+    }
+
+    // Nearest-neighbor resize to 224x224, RGB scaled to [0, 1]
+    function preprocess({ data, width, height }) {
+      const out = new Float32Array(SIZE * SIZE * 3);
+      let colour = 0;
+      for (let y = 0; y < SIZE; y++) {
+        const sy = Math.floor((y + 0.5) * height / SIZE);
+        for (let x = 0; x < SIZE; x++) {
+          const i = (sy * width + Math.floor((x + 0.5) * width / SIZE)) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          colour += Math.max(r, g, b) - Math.min(r, g, b);
+          out.set([r / 255, g / 255, b / 255], (y * SIZE + x) * 3);
+        }
+      }
+      if (colour / (SIZE * SIZE) >= 18) {
+        throw new Error('This looks like a color image. Please upload a grayscale brain MRI slice.');
+      }
+      return out;
+    }
+
+    async function predict(f) {
+      const tensorData = preprocess(await readPixels(f));
+      if (demoToggle.checked) {
+        return {
+          top: 'glioma',
+          has_tumor: true,
+          tumor_probability: 88.4,
+          scores: { glioma: 74.2, meningioma: 9.8, pituitary: 4.4, notumor: 11.6 },
+          is_demo: true
+        };
+      }
+      const session = await loadModel();
+      const feeds = { [session.inputNames[0]]: new ort.Tensor('float32', tensorData, [1, SIZE, SIZE, 3]) };
+      const out = await session.run(feeds);
+      const p = Array.from(out[session.outputNames[0]].data);
+      const top = CLASSES[p.indexOf(Math.max(...p))];
+      return {
+        top,
+        has_tumor: top !== 'notumor',
+        tumor_probability: (1 - p[CLASSES.indexOf('notumor')]) * 100,
+        scores: Object.fromEntries(CLASSES.map((c, i) => [c, p[i] * 100])),
+        is_demo: false
+      };
+    }
+
+    // Warn early if running in a sandbox preview or if model.onnx is missing
+    if (!canFetchRelative || !MODEL_URL) {
+      $('setup').textContent = 'Running in a preview sandbox where model.onnx cannot be fetched. Enable Demo Mode below to test the UI, or deploy index.html with model.onnx on http://localhost or https://.';
+      $('setup').hidden = false;
+      demoToggle.checked = true;
+    } else {
+      fetch(MODEL_URL, { method: 'HEAD' }).then(r => {
+        if (!r.ok) {
+          $('setup').textContent = 'Model not installed yet. Put model.onnx next to index.html, or enable Demo Mode below to preview the UI.';
+          $('setup').hidden = false;
+        }
+      }).catch(() => {
+        $('setup').textContent = 'Open this page from a local server or your deployed URL, not by double-clicking the file.';
+        $('setup').hidden = false;
+      });
+    }
+
+    let file = null, url = null, run = 0;
+
+    function show(state, message = '') {
+      $('idle').hidden = state !== 'idle' && state !== 'busy';
+      $('idle').innerHTML = state === 'busy'
+        ? 'Analyzing your scan…'
+        : 'Upload an MRI slice and click <strong>Analyze scan</strong> to see the result here.';
+      $('error').hidden = state !== 'error';
+      $('error').textContent = message;
+      if (state !== 'result') report.classList.remove('found', 'clear');
+      $('result').hidden = state !== 'result';
+      $('accuracy').hidden = $('acclink').hidden = state !== 'result';
+    }
+
+    function choose(f) {
+      run++;
+      drop.classList.remove('busy');
+      if (url) URL.revokeObjectURL(url);
+      file = null; url = null;
+
+      if (!f) {
+        $('preview').hidden = true;
+        $('empty').hidden = false;
+        $('reset').hidden = true;
+        go.disabled = true;
+        show('idle');
+        return;
+      }
+
+      if (!['image/jpeg', 'image/png'].includes(f.type)) {
+        show('error', 'Upload a JPG or PNG image.');
+        return;
+      }
+      if (f.size > MAX_BYTES) {
+        show('error', 'That file is larger than 10 MB. Please choose a smaller image.');
+        return;
+      }
+
+      file = f;
+      url = URL.createObjectURL(f);
+      $('preview').src = url;
+      $('preview').hidden = false;
+      $('empty').hidden = true;
+      $('reset').hidden = false;
+      go.disabled = false;
+      show('idle');
+    }
+
+    input.addEventListener('change', () => choose(input.files[0]));
+    $('reset').addEventListener('click', () => { input.value = ''; choose(null); });
+    ['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', e => choose(e.dataTransfer.files[0]));
+    ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => e.preventDefault()));
+
+    $('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!file) return;
+      const mine = ++run;
+      go.disabled = true;
+      drop.classList.add('busy');
+      show('busy');
+      drop.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      try {
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const shown = new Promise(r => setTimeout(r, calm ? 0 : 1800));
+        await new Promise(r => setTimeout(r, 50));
+        const data = await predict(file);
+        await shown;
+        if (mine !== run) return;
+        render(data);
+        if (innerWidth <= 840) report.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      } catch (err) {
+        if (mine === run) show('error', err.message || 'The scan could not be analyzed. Reload and try again.');
+      } finally {
+        if (mine === run) { drop.classList.remove('busy'); go.disabled = false; }
+      }
+    });
+
+    function countUp(target) {
+      const el = $('pct'), mine = run, t0 = performance.now();
+      const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200;
+      (function step(now) {
+        if (mine !== run) return;
+        const k = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1;
+        el.textContent = (target * (1 - Math.pow(1 - k, 3))).toFixed(1) + '%';
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+
+    function render(d) {
+      report.classList.toggle('found', d.has_tumor);
+      report.classList.toggle('clear', !d.has_tumor);
+      $('result').classList.toggle('found', d.has_tumor);
+      $('demoPill').hidden = !d.is_demo;
+      $('verdict').textContent = d.has_tumor
+        ? `Possible tumor: ${NAMES[d.top].replace(' tumor', '')}`
+        : 'No tumor detected';
+      $('conf').textContent = `Top class confidence: ${d.scores[d.top].toFixed(1)}%`;
+      $('bars').innerHTML = Object.entries(d.scores)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `<li><span>${NAMES[k]}</span><span>${v.toFixed(1)}%</span><div><i data-w="${v}"></i></div></li>`)
+        .join('');
+      $('fill').style.strokeDashoffset = 100;
+      countUp(d.tumor_probability);
+      show('result');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        $('fill').style.strokeDashoffset = 100 - d.tumor_probability;
+        document.querySelectorAll('#bars i').forEach(i => i.style.width = i.dataset.w + '%');
+      }));
+    }
+  </script>
+</body>
+</html>
