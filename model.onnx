@@ -1,8 +1,0 @@
-!pip install -q tf2onnx onnx
-import tf2onnx, tensorflow as tf
-
-spec = (tf.TensorSpec((1, 224, 224, 3), tf.float32, name="input"),)
-model_proto, _ = tf2onnx.convert.from_keras(model, input_signature=spec, opset=13)
-
-with open("model.onnx", "wb") as f:
-    f.write(model_proto.SerializeToString())
